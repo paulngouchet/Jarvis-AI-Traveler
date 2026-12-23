@@ -1,3 +1,4 @@
+// Angular code of index.html and home.html. All the calls go to localhost:3000, it only works on the computer of the server
 let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
 // Main controller for the entire app
 app.controller('chat', function($scope, $http, $timeout, $window) {
@@ -19,6 +20,7 @@ app.controller('chat', function($scope, $http, $timeout, $window) {
     $scope.reloading = function() {         // Reloading the app in case something goes wrong or also to reset the google Map
          $window.location.reload()
     }
+    // Order of the calls: translate to english, save, chatbot, position of the city, save the answer, read everything, translate each message
     $scope.insert = function() {  // Main function of the app which does all the work in background, getting the user text, translating to english, getting the chatbot response in english, saving both text in the database
                                  // And quering the database, getting the entire conversation and then translating to the language of choice and then displaying on the page
         const translateHuman = {              // Translating to English the text input of the user by calling Google translate API
@@ -64,6 +66,7 @@ app.controller('chat', function($scope, $http, $timeout, $window) {
                                 else
                                     $scope.mealType = ""
 
+                                // geo-city must be a list here, with a text it would keep the first letter
                                 if(response.data.result.parameters['geo-city'] !=  null)
                                     $scope.city= response.data.result.parameters['geo-city'][0];            //city gets assigned if the user mentioned the city he is in in his query
                                 else
@@ -99,6 +102,7 @@ app.controller('chat', function($scope, $http, $timeout, $window) {
                                         $http.get('/api/db')                // retrieving all the dialog from the database and saving it in a json object rawRecords
                                             .then(function(response) {
                                                 $scope.rawRecords = response.data
+                                               // One paid translation per message of the full conversation, each time
                                                $scope.rawRecords.forEach(function(element){             //Looping through each individual documents returned by the database
                                                     const translateHuman = {
                                                         method: 'post',
@@ -128,6 +132,7 @@ app.controller('facebook', function($scope, $http) {        // controller of the
            window.location.replace(openUrl)
      }
 })
+// Created when the map appears, so a second city needs a reload
 app.controller('MapCtrl', function ($scope) {            // controller display google maps on the frontend
    $scope.location= {lat: $scope.latitude, lng: $scope.longitude};  // coordinate of the place to query
    let mapOptions = {
@@ -138,6 +143,7 @@ app.controller('MapCtrl', function ($scope) {            // controller display g
     $scope.markers = [];
     let infoWindow = new google.maps.InfoWindow();          // new window
     let service = new google.maps.places.PlacesService($scope.map);
+    // Places of the asked type at 500 meters around the center of the city
     service.nearbySearch({                                  // calls the nearbySearch function will will the places of choice near your location
             location: $scope.location,
             radius: 500,
@@ -158,6 +164,7 @@ app.controller('MapCtrl', function ($scope) {            // controller display g
             position: info.geometry.location
             //title: info.city
         });
+        // title and desc are never filled, undefined is shown
         marker.content = '<div class="infoWindowContent">' + info.desc + '</div>';
         google.maps.event.addListener(marker, 'click', function(){
             infoWindow.setContent('<h2>' + marker.title + '</h2>' + marker.content);
