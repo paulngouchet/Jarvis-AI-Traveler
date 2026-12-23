@@ -3,19 +3,9 @@
  password encryption. It also demonstrates how to add and use a method on a schema.
  Reference: https://www.sitepoint.com/user-authentication-mean-stack
  */
-const mongoose = require('mongoose')
+const mongoose = require('../config/db')
 const crypto = require('crypto')
 //const findOrCreate = require('mongoose-findorcreate')
-
-//Set up ES6 Promises
-mongoose.Promise = global.Promise
-
-//If there's already a connection, we'll just use that, otherwise connect here.
-//
-if (!mongoose.connection.db) {
-    mongoose.connect('mongodb://localhost/cs591')
-}
-const db = mongoose.connection
 
 const Schema = mongoose.Schema
 
@@ -27,6 +17,7 @@ const user = new Schema({
     },
     passwordHash: String,
     passwordSalt: String,
+    passwordIterations: Number,
 
     name: {
         type    : String,
@@ -43,14 +34,33 @@ const user = new Schema({
  value, along with the salt, in the database
  */
 
+// Number of turns of pbkdf2 with sha512, as advised by OWASP
+const ITERATIONS = 210000
+
+function makeHash(password, salt, iterations, digest) {
+    return crypto.pbkdf2Sync(password, salt, iterations, 64, digest)
+}
+
 user.methods.setPassword = function (password) {
     this.passwordSalt = crypto.randomBytes(16).toString('hex')
-    this.passwordHash = crypto.pbkdf2Sync(password, this.passwordSalt, 1000, 64).toString('hex')
+    this.passwordIterations = ITERATIONS
+    this.passwordHash = makeHash(password, this.passwordSalt, ITERATIONS, 'sha512').toString('hex')
 }
 
 user.methods.checkPassword = function (password) {
-    let testHash = crypto.pbkdf2Sync(password, this.passwordSalt, 1000, 64).toString('hex')
-    return testHash === this.passwordHash
+    // No password for the accounts made with twitter
+    if (typeof password !== 'string' || !this.passwordHash || !this.passwordSalt) return false
+    // Accounts without passwordIterations have the first format, they still work
+    let testHash = this.passwordIterations
+        ? makeHash(password, this.passwordSalt, this.passwordIterations, 'sha512')
+        : makeHash(password, this.passwordSalt, 1000, 'sha1')
+    const saved = Buffer.from(this.passwordHash, 'hex')
+    return saved.length === testHash.length && crypto.timingSafeEqual(saved, testHash)
+}
+
+// True when the password must be hashed again at the next login
+user.methods.hasOldHash = function () {
+    return this.passwordIterations !== ITERATIONS
 }
 //The mongo collection will be users in the cs591 database...Mongoose adds an 's'
 //to the end of the model name automatically unless the collection ends in a digit
