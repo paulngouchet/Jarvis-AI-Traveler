@@ -7,6 +7,7 @@ var mongoose = require('mongoose');
 var bcrypt   = require('bcrypt-nodejs');
 
 // define the schema for our user model
+// One user, only the facebook part is filled by the app. The collection is users
 var userSchema = mongoose.Schema({
 
     local            : {
