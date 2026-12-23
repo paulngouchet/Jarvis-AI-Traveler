@@ -5,6 +5,7 @@ const should = chai.should()
 
 chai.use(http);
 
+// These routes do not exist anymore, they are now on /api/db
 describe('API GET Requests', function(done) {
 
     it('should return one user on /users/db/:name', function(done) {
