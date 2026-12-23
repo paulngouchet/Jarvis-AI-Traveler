@@ -20,6 +20,7 @@ const router = express.Router()
 // load up the user model
 let User  = require('../models/UserFacebook');
 
+// Not used, but this line runs auth.js
 // load the auth variables
 let configAuth = require('./auth');
 
@@ -30,6 +31,7 @@ let configAuth = require('./auth');
     });
 
     // used to deserialize the user
+    // Never called for a facebook user, the one of auth.js is first
     passport.deserializeUser(function(id, done) {
         User.findById(id, function(err, user) {
             done(err, user);
@@ -77,6 +79,7 @@ let configAuth = require('./auth');
                         newUser.facebook.id    = profile.id; // set the users facebook id
                         newUser.facebook.token = token; // we will save the token that facebook provides to the user
                         newUser.facebook.name  = profile.name.givenName + ' ' + profile.name.familyName; // look at the passport user profile to see how names are returned
+                        // No emails when the user refused to share it, this stops the server
                         newUser.facebook.email = profile.emails[0].value; // facebook can return multiple emails so we'll take the first
 
                         // save our user to the database
@@ -99,6 +102,7 @@ let configAuth = require('./auth');
 
 
     // route for home page
+    // Never answers, the browser waits
     router.get('/', function(req, res) {
         //res.render('index.ejs'); // load the index.ejs file
 
@@ -120,9 +124,11 @@ let configAuth = require('./auth');
     // FACEBOOK ROUTES =====================
     // =====================================
     // route for facebook authentication and login
+    // Step 1, sends the user to facebook
     router.get('/facebook', passport.authenticate('facebook', { scope : 'email' }));
 
     // handle the callback after facebook has authenticated the user
+    // Step 2, facebook comes back here
     router.get('/facebook/callback',
         passport.authenticate('facebook', {
             successRedirect : '/authenticated',   //profile

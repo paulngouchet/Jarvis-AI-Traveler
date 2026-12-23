@@ -1,3 +1,4 @@
+// Local login with username and password. Not mounted in app.js, but authFacebook.js loads this file so the passport part runs
 const express = require('express')
 const router = express.Router()
 
@@ -18,6 +19,7 @@ const User = require('../models/UserWithCrypto')
 const passport = require('passport')
     , LocalStrategy = require('passport-local').Strategy
 
+// The request is given to the function below to write the flash messages
 const passportOptions = {
     passReqToCallback: true,
     failureFlash     : true
@@ -47,6 +49,7 @@ passport.serializeUser(function (user, done) {
     done(null, user.id)
 })
 
+// Passport uses this one before the one of authFacebook.js, and it searches in the wrong collection
 passport.deserializeUser(function (id, done) {
     console.log('in deserialize with id', id)
     User.findById(id, function (err, user) {
@@ -54,6 +57,7 @@ passport.deserializeUser(function (id, done) {
     })
 })
 
+// POST /auth/login
 router.post('/login',
     passport.authenticate('local', {
         successRedirect: '/auth/success',
@@ -75,6 +79,7 @@ router.get('/logout', function (req, res, next) {
     res.redirect('/')
 })
 
+// POST /auth/register, creates the account
 router.post('/register', function (req, res, next) {
     let user = new User({
         'username': req.body.username,
