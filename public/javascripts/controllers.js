@@ -6,6 +6,7 @@
 
 
 
+// Angular code of index.html and home.html. All the calls go to localhost:3000, it only works on the computer of the server
 let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
 
 
@@ -53,6 +54,7 @@ let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
 
 
 
+        // Order of the calls: translate to english, save, chatbot, position of the city, save the answer, read everything, translate each message
         $scope.insert = function() {  // Main function of the app which does all the work in background, getting the user text, translating to english, getting the chatbot response in english, saving both text in the database
                                         // And quering the database, getting the entire conversation and then translating to the language of choice and then displaying on the page
 
@@ -113,6 +115,7 @@ let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
                                     $scope.mealType = ""
 
 
+                                // geo-city must be a list here, with a text it would keep the first letter
                                 if(response.data.result.parameters['geo-city'] !=  null)
                                     $scope.city= response.data.result.parameters['geo-city'][0];            //city gets assigned if the user mentioned the city he is in in his query
                                 else
@@ -169,6 +172,7 @@ let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
 
                                                 $scope.rawRecords = response.data
 
+                                               // One paid translation per message of the full conversation, each time
                                                $scope.rawRecords.forEach(function(element){             //Looping through each individual documents returned by the database
 
 
@@ -237,6 +241,7 @@ let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
     })
 
 
+    // Created when the map appears, so a second city needs a reload
     app.controller('MapCtrl', function ($scope) {            // controller display google maps on the frontend
 
 
@@ -258,6 +263,7 @@ let app = angular.module('aitraveller', ['ngRoute', 'ngCookies'])
     let infoWindow = new google.maps.InfoWindow();          // new window
 
         let service = new google.maps.places.PlacesService($scope.map);
+        // Places of the asked type at 500 meters around the center of the city
         service.nearbySearch({                                  // calls the nearbySearch function will will the places of choice near your location
             location: $scope.location,
             radius: 500,
@@ -282,6 +288,7 @@ function callback(results, status) {
             position: info.geometry.location
             //title: info.city
         });
+        // title and desc are never filled, undefined is shown
         marker.content = '<div class="infoWindowContent">' + info.desc + '</div>';
 
         google.maps.event.addListener(marker, 'click', function(){
