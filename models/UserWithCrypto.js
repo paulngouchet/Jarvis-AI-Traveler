@@ -19,6 +19,7 @@ const db = mongoose.connection
 
 const Schema = mongoose.Schema
 
+// User with a username and a hashed password. The collection is tweets because of the name at the end
 const user = new Schema({
     username    : {
         type    : String,
@@ -43,11 +44,13 @@ const user = new Schema({
  value, along with the salt, in the database
  */
 
+// Without the name of the hash (sha1, sha512) as last parameter this stops on recent node versions
 user.methods.setPassword = function (password) {
     this.passwordSalt = crypto.randomBytes(16).toString('hex')
     this.passwordHash = crypto.pbkdf2Sync(password, this.passwordSalt, 1000, 64).toString('hex')
 }
 
+// Hash the password given with the same salt and compare
 user.methods.checkPassword = function (password) {
     let testHash = crypto.pbkdf2Sync(password, this.passwordSalt, 1000, 64).toString('hex')
     return testHash === this.passwordHash
