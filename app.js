@@ -25,6 +25,7 @@ const authFacebook = require('./routes/authFacebook')
 
 const app = express()
 
+// Pug is only used for the error page, the site itself is in public/
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'pug');
@@ -44,12 +45,14 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 
+// Page after the facebook login. No check of the login here, the page also opens at /home.html
 app.get('/authenticated', function(req, res){
     res.sendFile('public/home.html', { root: __dirname })
 })
 
 
 
+// Conversation in mongodb, facebook login, then translation, map and chatbot
 //Back end APIis sered on the /api route
 app.use('/api', api);
 app.use('/auth', authFacebook)
@@ -66,6 +69,7 @@ app.use(function(req, res, next) {
 
 // development error handler
 // will print stacktrace
+// true is always true: visitors also see the code lines of the errors
 if (app.get('env') === 'development' || true) {
   app.use(function(err, req, res, next) {
     res.status(err.status || 500);
