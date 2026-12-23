@@ -3,6 +3,7 @@
  */
 
 
+// Not used by the app, the twitter login is not mounted
 const Twitter = {
     CONSUMER_KEY: 'gggg',
     CONSUMER_SECRET: 'gggg',
