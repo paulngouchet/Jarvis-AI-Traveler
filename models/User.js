@@ -1,3 +1,4 @@
+// First version of the user with the password in clear. Not used anymore
 const mongoose = require('mongoose')
 
 //Set up ES6 Promises
