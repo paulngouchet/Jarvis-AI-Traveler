@@ -1,3 +1,4 @@
+// Routes of /api: save and read the conversation in mongodb. Nobody is checked, all the routes are open
 const express = require('express')
 const router = express.Router()
 
@@ -6,6 +7,7 @@ const router = express.Router()
 
 const mongoose = require('mongoose')
 
+// Database artificialTest, on the local mongodb
 mongoose.connect('mongodb://localhost/artificialTest')
 
 const Schema = mongoose.Schema
@@ -16,6 +18,7 @@ const personSchema = new Schema({
 const dialog = mongoose.model('dialog', personSchema)
 
 
+// POST /api/saving with name and message
 // POST Create a new user (only available to logged-in users)
 router.post('/saving',function (req, res, next) {
     aDialog = new dialog(
@@ -52,6 +55,7 @@ router.get('/db', function (req, res, next) {
  });
  */
 
+// GET /api/db/traveller, the messages of one name
 router.get('/db/:name', function (req, res, next) {
     findByName(req.params.name)
         .then(function (status) {
@@ -80,6 +84,7 @@ router.put('/db/:_id', function (req, res, next) {
 
 
 //DELETE Delete the specified user
+// DELETE /api/db/id, remove one message
 router.delete('/db/:_id', function (req, res, next) {
     dialog.findByIdAndRemove(req.params._id, function (err, result) {
         if (err) {
@@ -92,6 +97,7 @@ router.delete('/db/:_id', function (req, res, next) {
 })
 
 
+// Give the messages of this name, or found: false
 let findByName = function (checkName) {
     return new Promise(function (resolve, reject) {
         dialog.find({name: checkName}, function (err, results) {

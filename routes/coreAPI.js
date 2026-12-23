@@ -23,12 +23,14 @@ let api = apiai(apiConfig.chatbotkey);
 
 let geocoder = require('geocoder');
 
+// POST /smart/geocoding with city, gives lat and lng
 router.post('/geocoding', function(req, res, next){
 
     // Geocoding
 
     let city = req.body.city
 
+    // data has no result when the city is not found, the next line then stops the server
     geocoder.geocode(city, function ( err, data ) {
 
         res.send(data.results[0].geometry.location)  // prints a Json Object of latitude and longitude
@@ -57,6 +59,7 @@ const translateClient = Translate({
 });
 
 
+// POST /smart/translate, message to english
 router.post('/translate', function (req, res, next) {
 
 
@@ -84,6 +87,7 @@ res.send(translation )
 
 
 
+// POST /smart/translate/again, message to the language given (fr, zh-CN...)
 router.post('/translate/again', function (req, res, next) {
 
 
@@ -109,6 +113,7 @@ router.post('/translate/again', function (req, res, next) {
 
 })
 
+// POST /smart/chatbot, message in english, gives the full answer of api.ai
 router.post('/chatbot', function (req, res, next) {
 
     let request = api.textRequest(req.body.message, {                // send a new request to API.AI with a new a query and it is sending back a json object of response having all the different data
