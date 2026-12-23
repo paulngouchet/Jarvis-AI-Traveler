@@ -8,7 +8,6 @@
 // config/passport.js
 
 // load all the things we need
-let LocalStrategy    = require('passport-local').Strategy;
 let FacebookStrategy = require('passport-facebook').Strategy;
 const passport = require('passport')
 
@@ -20,8 +19,8 @@ const router = express.Router()
 // load up the user model
 let User  = require('../models/UserFacebook');
 
-// load the auth variables
-let configAuth = require('./auth');
+// Not loading ./auth here: it was adding its own deserializeUser first, on another collection,
+// so a facebook user was logged out at the next page
 
 
     // used to serialize the user for the session
@@ -31,9 +30,9 @@ let configAuth = require('./auth');
 
     // used to deserialize the user
     passport.deserializeUser(function(id, done) {
-        User.findById(id, function(err, user) {
-            done(err, user);
-        });
+        User.findById(id)
+            .then(function(user) { done(null, user || false); })
+            .catch(done);
     });
 
     // code for login (use('local-login', new LocalStategy))
@@ -48,6 +47,7 @@ let configAuth = require('./auth');
             clientID        : facebookConfig.clientID,
             clientSecret    : facebookConfig.clientSecret,
             callbackURL     : facebookConfig.callbackURL,
+            state           : true, // checks that the answer is for this browser
             profileFields: facebookConfig.profileFields
 
         },
@@ -55,42 +55,25 @@ let configAuth = require('./auth');
         // facebook will send back the token and profile
         function(token, refreshToken, profile, done) {
 
-            // asynchronous
-            process.nextTick(function() {
-
-                // find the user in the database based on their facebook id
-                User.findOne({ 'facebook.id' : profile.id }, function(err, user) {
-
-                    // if there is an error, stop everything and return that
-                    // ie an error connecting to the database
-                    if (err)
-                        return done(err);
-
+            // find the user in the database based on their facebook id
+            User.findOne({ 'facebook.id' : profile.id })
+                .then(function(user) {
                     // if the user is found, then log them in
-                    if (user) {
-                        return done(null, user); // user found, return that user
-                    } else {
-                        // if there is no user found with that facebook id, create them
-                        var newUser            = new User();
+                    if (user) return user;
 
-                        // set all of the facebook information in our user model
-                        newUser.facebook.id    = profile.id; // set the users facebook id
-                        newUser.facebook.token = token; // we will save the token that facebook provides to the user
-                        newUser.facebook.name  = profile.name.givenName + ' ' + profile.name.familyName; // look at the passport user profile to see how names are returned
-                        newUser.facebook.email = profile.emails[0].value; // facebook can return multiple emails so we'll take the first
+                    // if there is no user found with that facebook id, create them
+                    var newUser            = new User();
 
-                        // save our user to the database
-                        newUser.save(function(err) {
-                            if (err)
-                                throw err;
+                    // The facebook token is not saved, nothing uses it
+                    newUser.facebook.id    = profile.id; // set the users facebook id
+                    newUser.facebook.name  = profile.name.givenName + ' ' + profile.name.familyName; // look at the passport user profile to see how names are returned
+                    newUser.facebook.email = profile.emails && profile.emails[0] && profile.emails[0].value; // empty when the user does not share it
 
-                            // if successful, return the new user
-                            return done(null, newUser);
-                        });
-                    }
-
-                });
-            });
+                    // save our user to the database
+                    return newUser.save();
+                })
+                .then(function(user) { done(null, user); })
+                .catch(done); // a throw here was stopping the server
 
         }));
 
@@ -101,6 +84,7 @@ let configAuth = require('./auth');
     // route for home page
     router.get('/', function(req, res) {
         //res.render('index.ejs'); // load the index.ejs file
+        res.redirect('/');
 
     });
 
@@ -130,9 +114,11 @@ let configAuth = require('./auth');
         }));
 
     // route for logging out
-    router.get('/logout', function(req, res) {
-        req.logout();
-        res.redirect('/');
+    router.get('/logout', function(req, res, next) {
+        req.logout(function(err) {
+            if (err) return next(err);
+            res.redirect('/');
+        });
     });
 
 
@@ -151,12 +137,3 @@ function isLoggedIn(req, res, next) {
 
 
 module.exports = router
-
-
-
-
-
-
-
-
-

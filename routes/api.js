@@ -1,112 +1,86 @@
 const express = require('express')
 const router = express.Router()
 
-//Helper for authorization
-//const authorized = require('./authCheck')
+// The login is checked in app.js before this file, so req.user is always there
 
-const mongoose = require('mongoose')
-
-mongoose.connect('mongodb://localhost/artificialTest')
+const mongoose = require('../config/db')
 
 const Schema = mongoose.Schema
 const personSchema = new Schema({
+    // Owner of the message. A message without an owner is not shown
+    user      : { type: String, required: true, index: true },
     name      : String,
     message      : String
 })
 const dialog = mongoose.model('dialog', personSchema)
 
+// A wrong id gives 404, not a database error
+router.param('_id', function (req, res, next, id) {
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({message: 'Not found'})
+    next()
+})
 
-// POST Create a new user (only available to logged-in users)
-router.post('/saving',function (req, res, next) {
-    aDialog = new dialog(
-        {
+// POST Save a message in the conversation of the user
+router.post('/saving', async function (req, res, next) {
+    if (typeof req.body.name !== 'string' || typeof req.body.message !== 'string')
+        return res.status(400).json({message: 'Enter a name and a message'})
+    try {
+        // let is needed: as a global, two requests at the same time received the same message
+        let aDialog = await dialog.create({
+            user : req.user.id,
             name : req.body.name,
             message : req.body.message
-        }
-    )
-    aDialog.save(function (err) {
-        if (err) {
-            res.send(err)
-        }
-        //send back the new person
-        else {
-            res.send(aDialog)
-        }
-    })
-})
-
-//GET Fetch all users
-router.get('/db', function (req, res, next) {
-    dialog.find({}, function (err, results) {
-        res.json(results)
-    })
-
-})
-
-/*
- //GET Fetch single user, match /users/db/Frank
- router.get('/db/:_id', function (req, res, next) {
- people.find({_id: req.param('_id')}, function (err, results) {
- res.json(results);
- });
- });
- */
-
-router.get('/db/:name', function (req, res, next) {
-    findByName(req.params.name)
-        .then(function (status) {
-            res.json(status)
         })
-        .catch(function (status) {
-            res.json(status)
-
-        })
+        //send back the new message
+        res.send(aDialog)
+    } catch (err) {
+        next(err)
+    }
 })
 
-//PUT Update the specified user's name
-router.put('/db/:_id', function (req, res, next) {
-    dialog.findByIdAndUpdate(req.params._id, req.body, {'upsert': 'true'}, function (err, result) {
-        if (err) {
-            res.json({message: 'Error updating'})
-        }
-        else {
-            console.log('updated')
-            res.json({message: 'success'})
-        }
-
-    })
-
+//GET Fetch the conversation of the user
+router.get('/db', async function (req, res, next) {
+    try {
+        res.json(await dialog.find({user: req.user.id}).sort({_id: 1}))
+    } catch (err) {
+        next(err)
+    }
 })
 
-
-//DELETE Delete the specified user
-router.delete('/db/:_id', function (req, res, next) {
-    dialog.findByIdAndRemove(req.params._id, function (err, result) {
-        if (err) {
-            res.json({message: 'Error deleting'})
-        }
-        else {
-            res.json({message: 'success'})
-        }
-    })
+//GET Fetch the messages of one name (traveller or chatbot)
+router.get('/db/:name', async function (req, res, next) {
+    try {
+        const results = await dialog.find({user: req.user.id, name: req.params.name}).sort({_id: 1})
+        res.json({found: results.length > 0 ? results : false})
+    } catch (err) {
+        next(err)
+    }
 })
 
+//PUT Update one message, only when it belongs to the user
+router.put('/db/:_id', async function (req, res, next) {
+    // Only these two fields, req.body could hold any mongodb operator
+    let values = {}
+    if (typeof req.body.name === 'string') values.name = req.body.name
+    if (typeof req.body.message === 'string') values.message = req.body.message
+    try {
+        const result = await dialog.findOneAndUpdate({_id: req.params._id, user: req.user.id}, {$set: values})
+        if (!result) return res.status(404).json({message: 'Not found'})
+        res.json({message: 'success'})
+    } catch (err) {
+        next(err)
+    }
+})
 
-let findByName = function (checkName) {
-    return new Promise(function (resolve, reject) {
-        dialog.find({name: checkName}, function (err, results) {
-            console.log(results, results.length)
-            if (results.length > 0) {
-                resolve({found: results})
-            }
-            else {
-                reject({found: false})
-            }
-//    return ( (results.length  > 0) ? results : false)
-        })
-    })
-}
+//DELETE Delete one message, only when it belongs to the user
+router.delete('/db/:_id', async function (req, res, next) {
+    try {
+        const result = await dialog.findOneAndDelete({_id: req.params._id, user: req.user.id})
+        if (!result) return res.status(404).json({message: 'Not found'})
+        res.json({message: 'success'})
+    } catch (err) {
+        next(err)
+    }
+})
 
 module.exports = router
-
-//TODO Route to log out (req.logout())

@@ -11,14 +11,19 @@ const User = require('../models/UserWithCrypto')
 
 
 const passport = require('passport')
-const TwitterStrategy = require('passport-twitter').Strategy
+// passport-twitter is abandoned, this is the oauth 1 strategy under it
+const OAuth1Strategy = require('passport-oauth1')
 
 //Set up an options doc for the strategy.
 //
 const passportOptions = {
     consumerKey: twitterConfig.CONSUMER_KEY,
     consumerSecret: twitterConfig.CONSUMER_SECRET,
-    callbackURL: twitterConfig.CALLBACK_URL
+    callbackURL: twitterConfig.CALLBACK_URL,
+    requestTokenURL: twitterConfig.REQ_TOKEN_URL || 'https://api.twitter.com/oauth/request_token',
+    accessTokenURL: twitterConfig.ACCESS_TOKEN_URL || 'https://api.twitter.com/oauth/access_token',
+    userAuthorizationURL: twitterConfig.AUTHORIZE_URL || 'https://api.twitter.com/oauth/authenticate',
+    signatureMethod: 'HMAC-SHA1'
 }
 
 /*
@@ -27,7 +32,7 @@ const passportOptions = {
  profile in its serialize/deserialize methods
  */
 
-passport.use(new TwitterStrategy(passportOptions,
+const twitter = new OAuth1Strategy(passportOptions,
     function (token, tokenSecret, profile, done) {
         User.findOneAndUpdate({twitterID: profile.id},
             {
@@ -35,29 +40,32 @@ passport.use(new TwitterStrategy(passportOptions,
                 name: profile.displayName,
                 username: profile.username
             },
-            {'upsert': 'true'},
-            function (err, result) {
-                if (err) {
-                    console.log(err)
-                    return done(err, null)
-                }
-                else {
-                    return done(null, profile)
-                }
-            })
+            {upsert: true})
+            .then(function () { done(null, profile) })
+            .catch(done)
     })
-)
+twitter.name = 'twitter'
+
+// Asks twitter who logged in
+twitter.userProfile = function (token, tokenSecret, params, done) {
+    const url = 'https://api.twitter.com/1.1/account/verify_credentials.json'
+    this._oauth.get(url, token, tokenSecret, function (err, body) {
+        if (err) return done(new Error('twitter did not give the profile'))
+        let user
+        try { user = JSON.parse(body) } catch (e) { return done(e) }
+        done(null, {provider: 'twitter', id: user.id_str, username: user.screen_name, displayName: user.name})
+    })
+}
+passport.use(twitter)
 
 passport.serializeUser(function (user, done) {
-    console.log('in serialize, setting id on session:', user.id)
     done(null, user.id)
 })
 
 passport.deserializeUser(function (id, done) {
-    console.log('in deserialize with id', id)
-    User.findOne({twitterID: id}, function (err, user) {
-        done(err, user)
-    })
+    User.findOne({twitterID: id})
+        .then(function (user) { done(null, user || false) })
+        .catch(done)
 })
 
 
@@ -66,13 +74,12 @@ router.get('/success', function (req, res, next) {
 })
 
 router.get('/logout', function (req, res, next) {
-    User.findOneAndRemove({twitterID: req.user.twitterID})
-        .then(function (err, response) {
-            req.logOut()
-            res.clearCookie()
-            res.status = 401
-            res.redirect('/')
-        })
+    // Only the session ends, it was deleting the account
+    req.logOut(function (err) {
+        if (err) return next(err)
+        res.clearCookie('authStatus')
+        res.redirect('/')
+    })
 })
 
 //OAuth Step 1

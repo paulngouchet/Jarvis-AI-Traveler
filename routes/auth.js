@@ -32,12 +32,18 @@ passport.use(new LocalStrategy(passportOptions,
                 if (!user || (!user.checkPassword(password))) {
                     return done(null, false, req.flash('message', 'Incorrect user or pass!'))
                 }
-                else {
-                    return done(null, user, req.flash('message', 'Welcome!'))
+                // Saves the password in the current format
+                if (user.hasOldHash()) {
+                    user.setPassword(password)
+                    return user.save().then(function () {
+                        done(null, user, req.flash('message', 'Welcome!'))
+                    })
                 }
+                return done(null, user, req.flash('message', 'Welcome!'))
             })
             .catch(function (err) {
                 console.log(err)
+                done(err) // if not the browser waits forever
             })
     }
 ))
@@ -49,9 +55,9 @@ passport.serializeUser(function (user, done) {
 
 passport.deserializeUser(function (id, done) {
     console.log('in deserialize with id', id)
-    User.findById(id, function (err, user) {
-        done(err, user)
-    })
+    User.findById(id)
+        .then(function (user) { done(null, user || false) })
+        .catch(done)
 })
 
 router.post('/login',
@@ -70,23 +76,28 @@ router.get('/success', function (req, res, next) {
 })
 
 router.get('/logout', function (req, res, next) {
-    req.logOut()
-    res.status = 401
-    res.redirect('/')
+    req.logOut(function (err) {
+        if (err) return next(err)
+        res.redirect('/')
+    })
 })
 
 router.post('/register', function (req, res, next) {
+    if (typeof req.body.username !== 'string' || typeof req.body.name !== 'string' ||
+        typeof req.body.password !== 'string' || req.body.password.length < 8)
+        return res.status(400).send({message: 'Enter a username, a name and a password of 8 characters'})
     let user = new User({
         'username': req.body.username,
         'name'    : req.body.name
     })
     user.setPassword(req.body.password)
     user.save()
-        .then(function (err, result) {
+        .then(function () {
             res.redirect('/')
         })
-        .catch(function (err, result) {
-            res.send({message: 'Error in save', error: err})
+        .catch(function (err) {
+            console.error('Register:', err.message)
+            res.status(400).send({message: 'Error in save'})
         })
 })
 router.get('/register', function (req, res, next) {
