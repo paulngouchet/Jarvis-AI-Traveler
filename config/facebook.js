@@ -4,10 +4,10 @@
 
 // Config file for facebook logging
 const facebook = {
-    clientID: '',
-    clientSecret: '',
-    callbackURL: '',
-    profileFields: ['id', 'email', 'gender']
+    clientID: process.env.FACEBOOK_CLIENT_ID,
+    clientSecret: process.env.FACEBOOK_CLIENT_SECRET,
+    callbackURL: process.env.FACEBOOK_CALLBACK_URL,
+    profileFields: ['id', 'email', 'name'] // without name it was saving undefined undefined
 
 }
 
