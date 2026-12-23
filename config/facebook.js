@@ -3,6 +3,7 @@
  */
 
 // Config file for facebook logging
+// Values of the facebook app. The server does not start when clientID is empty
 const facebook = {
     clientID: '',
     clientSecret: '',
