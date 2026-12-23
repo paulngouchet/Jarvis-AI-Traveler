@@ -1,0 +1,4 @@
+node_modules/
+.env
+# json key of the google project
+*-key.json
