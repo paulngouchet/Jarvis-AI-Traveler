@@ -1,3 +1,4 @@
+// Twitter login. Not mounted in app.js
 //Get a router instance
 const express = require('express')
 const router = express.Router()
@@ -27,6 +28,7 @@ const passportOptions = {
  profile in its serialize/deserialize methods
  */
 
+// Create the user or update it with the twitter profile
 passport.use(new TwitterStrategy(passportOptions,
     function (token, tokenSecret, profile, done) {
         User.findOneAndUpdate({twitterID: profile.id},
@@ -65,6 +67,7 @@ router.get('/success', function (req, res, next) {
     res.redirect('/')
 })
 
+// Also deletes the user from the database
 router.get('/logout', function (req, res, next) {
     User.findOneAndRemove({twitterID: req.user.twitterID})
         .then(function (err, response) {
