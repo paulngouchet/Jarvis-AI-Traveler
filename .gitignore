@@ -1,0 +1,4 @@
+# local secrets (API keys, passwords): never committed
+.env
+.env.*
+!.env.example
